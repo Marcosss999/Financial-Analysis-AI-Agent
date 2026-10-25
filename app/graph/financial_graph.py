@@ -22,6 +22,7 @@ from app.agents.debate_engine import bull_agent, bear_agent, arbiter_agent
 from app.agents.risk_guardrail import risk_guardrail_agent
 from app.agents.reporter_agent import reporter_agent
 from app.tools.scoring import aggregate, score_capital_flow
+from app.tools.risk_calculator import risk_calculator_engine
 
 
 # =============================================================================
@@ -41,6 +42,10 @@ async def init_data_node(state: FinancialAgentState) -> Dict[str, Any]:
     market_intel = state.get("market_intel") or await asyncio.to_thread(
         market_intel_provider.get_market_intel, ticker, real_target_name
     )
+
+    # VaR 只依赖行情，在此一次性算出（固定随机种子，结果确定）：空头辩手在辩论环里需要读取它，
+    # 旧版本放在风控节点内才算，辩论时 var_result 永远为空，空头只能用默认值 5.0
+    var_result = state.get("var_result") or risk_calculator_engine.calculate_monte_carlo_var(quote)
 
     style = state.get("strategy_style") or "balanced"
     style_presets = {
@@ -70,6 +75,7 @@ async def init_data_node(state: FinancialAgentState) -> Dict[str, Any]:
         "quote": quote,
         "financials": financials,
         "market_intel": market_intel,
+        "var_result": var_result,
         "strategy_style": style,
         "fundamental_weight": norm_fund,
         "technical_weight": norm_tech,

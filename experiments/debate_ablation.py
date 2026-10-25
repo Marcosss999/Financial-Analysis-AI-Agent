@@ -34,7 +34,8 @@ from experiments.metrics import block_bootstrap_ci, spearman
 CALLS_PER_RUN_OFF, CALLS_PER_RUN_ON = 4, 9   # 估算值：三位专家+仲裁；开启辩论额外多空各2轮+仲裁
 
 
-async def _score(bars, code: str, t: int, debate: bool) -> float:
+async def _run_state(bars, code: str, t: int, debate: bool) -> dict:
+    """跑一遍完整图，返回最终状态（供机制检查等脚本读取 base_score、bull/bear 分数等）"""
     hist = bars[max(0, t - 59):t + 1]
     quote = MarketQuote(ticker=code, name=code, current_price=hist[-1].close, change_pct=0.0, pe_ttm=20.0,
                         pb_ratio=3.0, market_cap=1000.0, kline_history=hist, data_source="real")
@@ -52,7 +53,11 @@ async def _score(bars, code: str, t: int, debate: bool) -> float:
     async for chunk in build_financial_graph().astream(dict(state)):
         for _, upd in chunk.items():
             merge_state(final, upd)
-    return final["arbiter_verdict"].consensus_score
+    return final
+
+
+async def _score(bars, code: str, t: int, debate: bool) -> float:
+    return (await _run_state(bars, code, t, debate))["arbiter_verdict"].consensus_score
 
 
 async def run(args) -> dict:

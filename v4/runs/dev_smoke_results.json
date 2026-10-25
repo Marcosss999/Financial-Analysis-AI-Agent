@@ -1,0 +1,50 @@
+{
+ "meta": {
+  "split": "dev/smoke",
+  "repeats": 1
+ },
+ "summary": {
+  "overall": {
+   "agent_full": {
+    "n_tasks": 4,
+    "n_runs": 4,
+    "success": 0.75,
+    "success_lo": 0.25,
+    "success_hi": 1.0,
+    "pass_all": 0.75,
+    "pass_any": 0.75,
+    "tool_recall": 0.75,
+    "mean_calls": 1.0,
+    "mean_llm_calls": 2.0,
+    "mean_tokens": 3693.25,
+    "efficiency": 1.0,
+    "grounded_rate": 0.75,
+    "grounded_n": 4,
+    "unparsed_rate": 0.0,
+    "llm_error_rate": 0.0
+   }
+  },
+  "by_type": {
+   "agent_full": {
+    "single": {
+     "n_tasks": 4,
+     "n_runs": 4,
+     "success": 0.75,
+     "success_lo": 0.25,
+     "success_hi": 1.0,
+     "pass_all": 0.75,
+     "pass_any": 0.75,
+     "tool_recall": 0.75,
+     "mean_calls": 1.0,
+     "mean_llm_calls": 2.0,
+     "mean_tokens": 3693.25,
+     "efficiency": 1.0,
+     "grounded_rate": 0.75,
+     "grounded_n": 4,
+     "unparsed_rate": 0.0,
+     "llm_error_rate": 0.0
+    }
+   }
+  }
+ }
+}

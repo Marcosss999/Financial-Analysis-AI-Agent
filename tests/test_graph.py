@@ -143,3 +143,27 @@ def test_router_never_returns_to_debate_when_debate_disabled():
     assert route_after_arbiter({**s, "enable_debate": True}) == "bull_node"
     assert route_after_arbiter({**s, "enable_debate": True, "current_debate_round": 2}) == "risk_node"
     assert route_after_arbiter({**s, "enable_debate": True, "is_debate_converged": True}) == "risk_node"
+
+
+def test_var_is_ready_before_debate_so_bear_can_read_it():
+    """回归：VaR 必须在辩论之前算出。旧版本在风控节点内才算，空头辩手读到的 var_result 永远为空(默认 5.0)。"""
+    from app.agents.debate_engine import bear_agent
+    from app.graph.financial_graph import init_data_node
+
+    # 用远高于默认值 5.0 的高波动行情，确保“读到了真实 VaR”能与“读到默认值”区分开
+    quote = make_quote()
+    bars = quote.kline_history
+    for i, b in enumerate(bars):
+        b.close = 50.0 * (1.08 if i % 2 == 0 else 0.93)
+    upd = run(init_data_node({"ticker": "600000", "quote": quote, "financials": make_fin(),
+                              "execution_logs": [], "debate_turns": [], "degraded_nodes": []}))
+    var = upd.get("var_result")
+    assert var is not None and var.var_percentage > 10.0  # 超过空头规则的 10% 加分线
+
+    st = {"ticker": "600000", "quote": quote, "financials": make_fin(), "var_result": var,
+          "current_debate_round": 1, "execution_logs": [], "debate_turns": [], "degraded_nodes": []}
+    st_default = {**st, "var_result": None}
+    a = run(bear_agent.argue(st))
+    b = run(bear_agent.argue(st_default))
+    # VaR>10% 时空头风险分 +1.2；读不到 var_result(旧 bug)就拿不到这一项加分
+    assert abs((a["bear_score"] - b["bear_score"]) - 1.2) < 1e-6

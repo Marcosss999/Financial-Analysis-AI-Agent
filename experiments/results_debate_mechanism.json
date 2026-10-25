@@ -1,0 +1,41 @@
+{
+  "n_samples": 1363,
+  "n_tickers": 29,
+  "n_dates": 47,
+  "after": "2025-01-01",
+  "max_adjust": 0.8,
+  "edges": [
+    4.8,
+    6.3,
+    7.5
+  ],
+  "A_worst_case_exposure": {
+    "up_possible": 0.38811445341159206,
+    "down_possible": 0.359501100513573,
+    "any_possible": 0.6639765223771094
+  },
+  "B_offline_rule_debate": {
+    "adj": {
+      "mean": 0.07792369772560528,
+      "sd": 0.16647002745248732,
+      "abs_p50": 0.13000000000000078,
+      "abs_p90": 0.31999999999999956,
+      "abs_max": 0.47,
+      "share_near_zero": 0.014673514306676448
+    },
+    "realized_flip_rate": 0.07043286867204696,
+    "rank": {
+      "n_dates": 47,
+      "mean_spearman_on_vs_off": 0.99907755925952,
+      "min_spearman_on_vs_off": 0.9926108374384234,
+      "share_dates_rank_identical": 0.2978723404255319,
+      "mean_cross_section_sd_base": 1.6702710275438135,
+      "mean_cross_section_sd_adj": 0.1436308563111458,
+      "adj_sd_over_base_sd": 0.08599254488797517
+    }
+  },
+  "C_max_random_noise": {
+    "flip_rate": 0.1797505502567865,
+    "mean_spearman_vs_base": 0.9417825079060135
+  }
+}

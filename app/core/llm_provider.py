@@ -217,6 +217,71 @@ class LLMProvider:
                 raise LLMUnavailableError(f"远程模型不可用: {e}") from e
             return self._mock_financial_response(messages)
 
+    async def chat_with_tools(
+        self,
+        messages: List[Dict[str, Any]],
+        tools: Optional[List[Dict[str, Any]]] = None,
+        model: Optional[str] = None,
+        temperature: Optional[float] = None,
+    ) -> Dict[str, Any]:
+        """
+        带工具调用(function calling)的对话，返回 {"content", "tool_calls":[{"id","name","arguments"}], "usage"}。
+        与 chat() 共用超时 + 重试 + 熔断；但**没有模拟降级**：评测 Agent 时静默退回模拟引擎会让结果失去意义，
+        所以未配置 / 熔断打开 / 重试耗尽一律抛 LLMUnavailableError，由调用方决定怎么记录。
+        """
+        started = time.perf_counter()
+        _LAST_CALL_LIVE.set(False)
+        if not self.is_configured or self.client is None:
+            self._record(started, 0, fallback=True, failed=False)
+            raise LLMUnavailableError("未配置 LLM，chat_with_tools 不提供模拟响应")
+        if not self.breaker.allow():
+            self._record(started, 0, fallback=True, failed=True)
+            raise LLMUnavailableError("熔断器打开，chat_with_tools 不提供模拟响应")
+
+        usage = {"p": 0, "c": 0}
+
+        async def _call() -> Dict[str, Any]:
+            kwargs: Dict[str, Any] = {}
+            if tools:
+                kwargs["tools"] = tools
+            response = await self.client.chat.completions.create(
+                model=model or settings.llm.DEFAULT_MODEL,
+                messages=messages,
+                temperature=temperature if temperature is not None else settings.llm.TEMPERATURE,
+                **kwargs,
+            )
+            msg = response.choices[0].message
+            calls = [{"id": tc.id, "name": tc.function.name, "arguments": tc.function.arguments or "{}"}
+                     for tc in (getattr(msg, "tool_calls", None) or [])]
+            content = msg.content or ""
+            if not content.strip() and not calls:
+                raise ValueError("模型返回空内容")
+            u = getattr(response, "usage", None)
+            if u is not None:
+                usage["p"] = getattr(u, "prompt_tokens", 0) or 0
+                usage["c"] = getattr(u, "completion_tokens", 0) or 0
+            return {"content": content, "tool_calls": calls}
+
+        try:
+            result, retries = await retry_async(
+                _call,
+                retries=settings.llm.MAX_RETRIES,
+                base_delay=settings.llm.RETRY_BASE_DELAY,
+                timeout=settings.llm.REQUEST_TIMEOUT,
+            )
+            self.breaker.record_success()
+            _LAST_CALL_LIVE.set(True)
+            self._record(started, retries, fallback=False, failed=False,
+                         prompt_tokens=usage["p"], completion_tokens=usage["c"])
+            result["usage"] = {"prompt_tokens": usage["p"], "completion_tokens": usage["c"]}
+            return result
+        except (Exception, asyncio.CancelledError) as e:
+            self.breaker.record_failure()
+            if isinstance(e, asyncio.CancelledError):
+                raise
+            self._record(started, settings.llm.MAX_RETRIES, fallback=True, failed=True)
+            raise LLMUnavailableError(f"远程模型不可用: {e}") from e
+
     async def chat_stream(
         self,
         messages: List[Dict[str, str]],

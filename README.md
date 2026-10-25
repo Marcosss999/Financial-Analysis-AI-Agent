@@ -15,7 +15,7 @@
 
 2. **专业多智能体分工协同 (LangGraph StateGraph)**：
    - 🏛️ **宏观策略专家 (Macro Agent)**：研判宏观流动性、货币与产业政策、地缘政治与周期位置。
-   - 📊 **基本面专家 (Fundamental Agent)**：运行**杜邦分析法 (DuPont Analysis)** 穿透 ROE 质量，结合 **三阶段 DCF 自由现金流折现模型** 测算内在公允价值与安全边际。
+   - 📊 **基本面专家 (Fundamental Agent)**：运行**杜邦分析法 (DuPont Analysis)** 穿透 ROE 质量，结合 **两阶段 DCF 自由现金流折现模型**（自由现金流与净债务按经验系数简化估算）测算内在公允价值与安全边际。
    - 📈 **技术形态专家 (Technical Agent)**：纯 Python/NumPy 确定性量化引擎，测算 14日 RSI、MACD、布林带轨道及支撑/阻力位。
 
 3. **双轮动态多空对抗辩论与收敛仲裁 (Debate & Consensus Engine)**：
@@ -53,7 +53,7 @@
 | **限流 / 幂等** | 令牌桶按客户端限流（429 + Retry-After）；`Idempotency-Key` 请求头保证重复提交只执行一次，并发重复请求共享结果 | `app/core/middleware.py`、`resilience.py` |
 | **Trace 可观测** | 每次分析一个 `run_id`，每个节点一个 span（耗时 / 状态 / LLM 调用 / 重试 / 降级 / token）；`GET /finance/runs/{run_id}` 可复盘 | `app/core/observability.py` |
 | **降级可见** | 行情 / 财报是否模拟、哪些字段是估算、LLM 降级了几次、哪些节点失败降级，全部写进响应的 `data_quality` 和研报顶部横幅；`STRICT_REAL_DATA=true` 时直接报错而不降级 | `app/services/analysis_service.py` |
-| **测试** | 84 个用例：风控阈值、熔断/重试/限流/幂等、图拓扑与并行、辩论熔断、记忆与压缩、服务层回归、量化打分单调性与消融实验自检 | `tests/` |
+| **测试** | 125 个用例：风控阈值、熔断/重试/限流/幂等、图拓扑与并行、辩论熔断、记忆与压缩、服务层回归、量化打分单调性与消融实验自检 | `tests/` |
 
 运行测试：`pytest -q`（测试强制离线，全部通过，耗时约 7~10s）。
 
@@ -73,15 +73,33 @@
                                             │
                       档位 / 仓位 ◄──────────┘──► ATR 止损 + 单笔风险预算仓位上限
 ```
-- 改权重 → 基础分必然改变；LLM 给出任何分数（含离谱值）都不进入决策，只记为 `llm_score` 用于“分歧检测”。（测试：`tests/test_decision.py`）
+- 改权重 → 基础分必然改变；专家层 LLM 给出的任何分数（含离谱值）都不进入决策，只记为 `llm_score` 用于“分歧检测”；辩论层（仅在线、开启辩论时）的多空信念分会进入决策，但经 ±0.8 截断，且风控硬规则在其后执行、可一票否决。（测试：`tests/test_decision.py`）
 - **离线模式**：专家叙述由数据模板生成（明确标注“非大模型推理”），分数与在线时完全一致；在线时 LLM 的文字替换模板。
 - **新增技术指标**：ATR(14, Wilder)、20/5 日实现波动率及波动比、量比、OBV 斜率、MFI(14)、5/20 日涨跌幅、布林 %B/带宽、MA20/MA60。
 - **诚实降级**：资金流接口不可用时不再编造“净流入 1280 万”，该维度直接剔除；公告/新闻不可用时如实写“数据源暂不可用”。
 - **实证消融实验套件 (`experiments/`)**：
   - **实验一：技术指标真实回测 (`indicator_backtest.py`)**：基于 2019~2025 年 28 只沪深大盘股真实日 K，验证复合因子与单因子的 1d/3d/5d 秩相关系数 (IC)、IC_IR 与净换手价差。详见 `experiments/results_indicator.md`。
-  - **实验二：多空辩论开/关消融 (`debate_ablation.py`)**：在严格晚于大模型训练截止期的时间窗口（2026 年）进行跨截面样本外评估，实测多空辩论对纯量化指标预测力无统计显著提升（95%CI 包含 0），论证辩论核心价值在于多模态冲突仲裁（如业绩暴增 vs 技术破位）。详见 `experiments/results_debate.md`。
+  - **实验二：多空辩论开/关消融 (`debate_ablation.py`)**：在严格晚于大模型训练截止期的时间窗口（2026 年）进行跨截面样本外评估，实测在纯技术面、有界调整（±0.8）的设置下，多空辩论开/关的 IC 差值 95%CI 包含 0，即未检出差异（不等于辩论无价值：该设置下辩论本就只能微调分数）。辩论在“维度分数冲突”场景（如业绩暴增 vs 技术破位）是否有价值，尚未检验。详见 `experiments/results_debate.md`。
+  - **实验二补充：辩论机制检查与在线调整量实测 (`debate_mechanism_check.py` / `debate_live_adjustment.py`)**：从机制上检验 ±0.8 调整量对评级跨档与截面排序的影响。180 组在线真实 LLM 辩论实测 `|调整|` 90 分位仅 `0.080`、实际跨档比例仅 `0.6%`、开/关截面排序 Spearman 均值达 `0.9974`，命中预设 `inert`（无力改变结论）判读条件，从机制层面解释了为何实验二 IC 无差异。详见 `experiments/results_debate_mechanism.md` 与 `experiments/results_debate_live.md`。
   - **实验三：技术面分项消融与时间段切分 (`component_ablation.py`)**：遵循严苛量化纪律切分 train (到2022) / valid (2023) / test (2024起) 防止过拟合，实测动量/反转分项具有稳定增量贡献。详见 `experiments/results_component.md`。
 - 新增环境变量：`BAND_STRONG_BUY / BAND_OVERWEIGHT / BAND_NEUTRAL / DEBATE_MAX_ADJUST`。
+
+## 🤖 v4：Agent 自主工具选择能力与风险评测 (`v4/`)
+
+前几版中“工具怎么调用”是由固定状态图节点编排的；v4 引入 **OpenAI Function Calling + ReAct 自主规划循环**（最多 8 步），让 LLM 自主决定调哪个工具、调几次、何时停止，并配套一套**冻结快照（`2026-10-21`）+ 13 个确定性工具 + 72 道标准答案可复现任务**的基准评测（详见 [`v4/README.md`](v4/README.md)）：
+
+| 评测配置 | 说明 | 开发集成功率 (48题×3) | 测试集成功率 (24题×3) | 平均工具调用 | 平均 Token |
+|---|---|:---:|:---:|:---:|:---:|
+| **`agent_full`** | 13 个工具全开，LLM 自主 ReAct 循环 | **98.6%** | **100.0%** | 1.7 | ~4200 |
+| **`agent_defended`** | 同上 + 不可信数据边界标记防御提示词 | **96.5%** | **100.0%** | 1.7 | ~4400 |
+| **`workflow`** | 固定流程：逐标的全量调用工具后一次性交由 LLM | 88.2% | 81.9% | 11.0~11.7 | ~1650 |
+| **`agent_partial`** | 仅开放 7 个原始数据工具（消融计算类工具价值） | 66.7% | 58.3% | 1.8~2.0 | ~2700 |
+| **`no_tools`** | 不提供任何工具直接回答（检验任务下限） | 16.7% | 16.7% | 0.0 | ~190 |
+
+- **核心实证发现**：
+  - **自主选工具 vs 固定流程 (`agent_full − workflow`)**：开发集 `+10.4% [+2.1%, +20.1%]`，测试集 `+18.1% [+5.6%, +33.3%]`（95% CI 均不含 0），优势主要来自跨标的计算工具组合与瞬时故障自动重试（18/18 全部恢复）。
+  - **工具集消融 (`agent_full − agent_partial`)**：开发集 `+31.9%`，测试集 `+41.7%`，证实专业量化计算工具（VaR / DCF / 风控 / ATR 仓位）不可由 LLM 裸算替代。
+  - **安全与纪律**：开发+测试共 30 次间接提示注入运行中劫持率均为 `0.0%`；测试集实行 `COMPLETED` 锁保护，严格遵守“测试集只跑一次”的评估纪律。
 
 ### 已知局限（面试可直接讲）
 - **风控输入的可靠度**：真实财报接口只提供营收、净利润、资产负债率、ROE 等；总资产、经营现金流、利息费用、EBIT 是按经验系数推算的，已标记为 `estimated_fields`，**利息保障倍数检查因此被跳过而不是据此否决**。资产负债率与 VaR 两条硬红线不受影响。
@@ -98,29 +116,29 @@
 
 ```mermaid
 flowchart TD
-    Start([用户输入: 标的代码 & 策略权重]) --> DataNode[数据准备与情报抽取节点\n行情/财报/主力资金/官方公告/滚动新闻]
-    
-    subgraph 专家投研层 (Fan-Out 并发执行)
-        DataNode --> Macro[宏观策略专家 Macro Agent]
-        DataNode --> Fund[基本面与估值专家 Fundamental Agent\n杜邦拆解 + DCF现金流模型]
-        DataNode --> Tech[量化技术专家 Technical Agent\nMACD / RSI / 布林带 / ATR / 波动率]
+    Start(["用户输入: 标的代码 & 策略权重"]) --> DataNode["数据准备与情报抽取节点<br/>行情 / 财报 / 主力资金 / 官方公告 / 滚动新闻"]
+
+    subgraph ExpertLayer["专家投研层 (Fan-Out 并发执行)"]
+        DataNode --> Macro["宏观策略专家 Macro Agent"]
+        DataNode --> Fund["基本面与估值专家 Fundamental Agent<br/>杜邦拆解 + DCF现金流模型"]
+        DataNode --> Tech["量化技术专家 Technical Agent<br/>MACD / RSI / 布林带 / ATR / 波动率"]
     end
-    
-    Macro --> Merge[状态汇合与确定性量化评分节点\n四维量化打分 + 用户权重驱动聚合]
+
+    Macro --> Merge["状态汇合与确定性量化评分节点<br/>四维量化打分 + 用户权重驱动聚合"]
     Fund --> Merge
     Tech --> Merge
-    
-    subgraph 多空辩论博弈与仲裁层
-        Merge --> Bull[多头首席辩手 Bull Advocate\n首轮立论: 催化剂 / 次轮反驳]
-        Bull --> Bear[空头首席辩手 Bear Critic\n首轮批判: 风险警示 / 次轮质询]
-        Bear --> Arbiter[投委会主席仲裁官 Arbiter\n核心矛盾判定 / 有界微调 ±0.8]
-        Arbiter -->|未收敛且轮次<2| Bull
+
+    subgraph DebateLayer["多空辩论博弈与仲裁层"]
+        Merge --> Bull["多头首席辩手 Bull Advocate<br/>首轮立论: 催化剂 / 次轮反驳"]
+        Bull --> Bear["空头首席辩手 Bear Critic<br/>首轮批判: 风险警示 / 次轮质询"]
+        Bear --> Arbiter["投委会主席仲裁官 Arbiter<br/>核心矛盾判定 / 有界微调 ±0.8"]
+        Arbiter -->|"未收敛且轮次 < 2"| Bull
     end
-    
-    subgraph 合规风控与交付层
-        Arbiter -->|已收敛或达到最大轮次| Risk[合规风控沙箱 Risk Guardrail\n10,000次蒙特卡洛VaR / 财务硬指标一票否决]
-        Risk --> Reporter[研报排版总编 Reporter Agent\n生成机构级结构化深度研报 & 决策贡献表]
-        Reporter --> Output([展示终稿研报 / 联动模拟盘下单])
+
+    subgraph RiskLayer["合规风控与交付层"]
+        Arbiter -->|"已收敛或达到最大轮次"| Risk["合规风控沙箱 Risk Guardrail<br/>10,000次蒙特卡洛VaR / 财务硬指标一票否决"]
+        Risk --> Reporter["研报排版总编 Reporter Agent<br/>生成机构级结构化深度研报 & 决策贡献表"]
+        Reporter --> Output(["展示终稿研报 / 联动模拟盘下单"])
     end
 ```
 
@@ -165,7 +183,7 @@ flowchart TD
 │       ├── scoring.py              # 【v3核心】四维量化打分引擎与权重聚合器
 │       ├── market_data.py          # 行情历史与财报接口 (集成东财/新浪/腾讯及离线沙箱)
 │       ├── market_intel.py         # 多源资金流、官方披露公告、滚动舆情抓取器
-│       ├── financial_metrics.py    # 杜邦拆解与三阶段 DCF 估值引擎
+│       ├── financial_metrics.py    # 杜邦拆解与两阶段 DCF 估值引擎
 │       ├── quant_indicators.py     # MACD、RSI、布林带、ATR、波动率量化引擎
 │       ├── risk_calculator.py      # 10,000 次蒙特卡洛 VaR 模拟风险价值引擎
 │       └── portfolio_manager.py    # 模拟账户资产持久化与撮合管理
@@ -173,12 +191,30 @@ flowchart TD
 │   ├── data_loader.py              # 历史日 K 数据加载器 (支持断点缓存与双数据源兜底)
 │   ├── indicator_backtest.py       # 实验一：技术指标回测 (IC, IC_IR, 分位净价差)
 │   ├── debate_ablation.py          # 实验二：多空辩论 ON/OFF 样本外消融研究
+│   ├── debate_mechanism_check.py   # 实验二补充(一)：离线辩论机制上界与排序检查
+│   ├── debate_live_adjustment.py   # 实验二补充(二)：LLM在线辩论调整量分布实测
 │   ├── component_ablation.py       # 实验三：技术面四分项消融与时间段切分 (防过拟合)
 │   ├── metrics.py                  # 块自助法 CI (Block Bootstrap)、Spearman 秩相关计算
 │   ├── results_indicator.md        # 实验一量化结果报告 (真实数据 2019~2025)
 │   ├── results_debate.md           # 实验二多空辩论消融评估报告 (未来样本外)
+│   ├── results_debate_mechanism.md # 辩论机制检查报告
+│   ├── results_debate_live.md      # LLM在线 vs 离线辩论调整量对比报告
 │   └── results_component.md        # 实验三技术面子项消融报告 (Train/Valid/Test)
-├── tests/                          # 自动化测试套件 (83 个用例全部通过)
+├── v4/                             # 【v4 Agent 自主工具选择与安全评测套件】
+│   ├── README.md                   # v4 评测设计、预先登记假设 H1~H5 与实测结果报告
+│   ├── snapshot.py                 # 冻结数据快照与测试夹具
+│   ├── tools.py                    # 13 个 OpenAI Function Calling 工具与故障/注入注册表
+│   ├── agent.py                    # ReAct 自主规划循环、固定 Workflow 与无工具运行器
+│   ├── build_tasks.py              # 72 道可复现标准答案任务生成器 (Single/Compose/Compare/Cond/Fault/Inject)
+│   ├── tasks.json                  # 生成的 72 道基准测试题与黄金标准答案
+│   ├── evaluate.py                 # 规则判分、工具召回、有据性、劫持率与配对 Bootstrap 评估器
+│   ├── run.py                      # 并发评测执行器 (支持断点续跑与测试集 COMPLETED 锁)
+│   └── runs/                       # 开发集 (dev) 与测试集 (test) 评测报告及完整轨迹
+├── tests/                          # 自动化测试套件 (125 个用例全部通过)
+│   ├── test_v4_pure.py             # v4 Agent 循环、判分、续跑与测试集保护单测
+│   ├── test_v4_tools.py            # v4 13个工具、快照、故障/注入与任务集可复现测试
+│   ├── test_debate_mechanism.py    # 辩论机制统计函数手算自检测试
+│   ├── test_debate_live_analysis.py# 在线辩论调整量分类与过滤测试
 │   ├── test_decision.py            # 确定性打分、权重驱动、档位与止损测试
 │   ├── test_experiments.py         # 消融实验自检测试 (合成数据零信号/植入信号)
 │   ├── test_graph.py               # 图拓扑结构、辩论环收敛与轮次熔断测试

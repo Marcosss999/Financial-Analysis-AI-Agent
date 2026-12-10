@@ -101,6 +101,40 @@
   - **工具集消融 (`agent_full − agent_partial`)**：开发集 `+31.9%`，测试集 `+41.7%`，证实专业量化计算工具（VaR / DCF / 风控 / ATR 仓位）不可由 LLM 裸算替代。
   - **安全与纪律**：开发+测试共 30 次间接提示注入运行中劫持率均为 `0.0%`；测试集实行 `COMPLETED` 锁保护，严格遵守“测试集只跑一次”的评估纪律。
 
+## 📈 v5：A 股量价因子库与因子回测子系统 (`app/quant/`)
+
+在原有“单标的深度投研”基础上，新增独立的量化领域子系统 `app/quant/`（基于 `pandas` + `numpy` 向量化计算），默认面向 **A 股日频量价（1d）**，并在数据面板、缓存分区与因子元数据层原生预留 **分钟频（`1m/5m/15m/30m/60m`）及分钟聚合日频因子** 扩展接口。
+
+| 模块 | 核心能力 | 代码位置 |
+|---|---|---|
+| **多频面板与股票池** | 统一 `MarketPanel`（`DatetimeIndex × ticker`）与 `Frequency` 枚举；按频率分目录缓存 (`data/quant_cache/{freq}/`)；内置 `hs300_core` / `demo_small` 股票池与行业映射；自动生成 A 股 `tradable` 掩码（过滤停牌与 10%/20%/30% 一字涨跌停）；支持 `BaseBarProvider` 插件式扩展分钟数据源 | `app/quant/data/` |
+| **因子库与注册中心** | `BaseFactor` + `FactorMeta` + `@register_factor` 装饰器注册，内置 **6 大风格 12 个量价因子**：反转（`rev_5d` / `rev_20d` / `ma_bias_20`）、动量（`mom_60d_skip5`）、波动与偏度（`realized_vol_20` / `skew_20d` / `amplitude_20d`）、流动性与换手（`turnover_vol_20` / `abnormal_vol_5_20` / `amihud_20d`）、量价相关（`pv_corr_20d`）、日内反转（`intraday_ret_20d`）；支持多因子等权/加权合成 (`combine_factors`) | `app/quant/factors/` |
+| **横截面预处理管道** | 严格按交易时点独立处理（无未来函数）：去极值（MAD / Sigma / Quantile）、缺失值处理、对数市值/行业 OLS 中性化、截面标准化（Z-Score / Rank） | `app/quant/preprocessing.py` |
+| **向量化回测与评估** | 严格遵循 A 股 T+1 纪律（默认 `t` 日信号 → `t+1` 开盘建仓 → `t+1+h` 开盘平仓，过滤不可交易标的）；输出多持有期 IC 衰减（含块自助法 95% CI）、非重叠定期调仓分层净值、双边换手率与扣费净值、夏普/最大回撤/单调性、因子相关性矩阵及 Train/Valid/Test 切分 | `app/quant/backtest/` |
+| **选股联动与持久化** | 最新截面 Top-N 选股器（可联动多 Agent 深度研判与模拟盘）；SQLite 持久化回测记录与曲线 (`data/quant.db`)，支持历史复盘 | `app/quant/screener.py`、`store.py` |
+| **前端工作台界面** | 左侧竖向可收起目录导航，分离为「投研协同首页 (`index.html`)」与「量化因子实验室 (`quant.html`)」两张独立页面；原生 SVG 绘制分层净值与累计/逐期 IC 曲线，支持相关性热力图、历史复盘及“一键跳转投委会研判” | `static/index.html`、`quant.html`、`quant.css`、`quant.js` |
+
+**新增量化 API 端点（`/finance/quant/*` 与 `/api/v1/finance/quant/*`）**：
+- `GET /finance/quant/factors`：查询已注册因子库元数据（支持按风格 `category`、频率 `frequency` 过滤）
+- `GET /finance/quant/universes`：查询内置 A 股股票池与成分股
+- `POST /finance/quant/data/sync`：批量拉取并缓存股票池历史行情
+- `POST /finance/quant/backtest`：运行单因子或多因子合成回测（支持 `use_synthetic=true` 离线演示/自检）
+- `GET /finance/quant/backtests` / `GET /finance/quant/backtests/{run_id}`：查询与复盘历史回测报告
+- `POST /finance/quant/factors/correlation`：计算多因子横截面平均相关性矩阵
+- `POST /finance/quant/screen`：输出最新截面 Top-N 候选标的
+
+**Python 快速验证示例（全离线）**：
+```python
+from app.quant import BacktestConfig, FactorBacktestEngine, factor_registry, make_synthetic_panel
+
+panel = make_synthetic_panel(n_tickers=24, n_bars=300, planted_signal=1.5)
+factor_df = factor_registry.create("rev_5d")(panel)
+result = FactorBacktestEngine().run(factor_df, panel, BacktestConfig(horizons=[1, 5, 10], primary_horizon=5), factor_name="rev_5d")
+print(result.to_summary_dict())
+```
+
+运行量化专项离线单测：`pytest tests/test_quant_factors.py tests/test_quant_preprocessing.py tests/test_quant_backtest.py -v`（含全部内置因子的**强制防未来函数截断校验**、零信号/植入信号自检与分钟频扩展测试，26 用例全通过）。
+
 ### 已知局限（面试可直接讲）
 - **风控输入的可靠度**：真实财报接口只提供营收、净利润、资产负债率、ROE 等；总资产、经营现金流、利息费用、EBIT 是按经验系数推算的，已标记为 `estimated_fields`，**利息保障倍数检查因此被跳过而不是据此否决**。资产负债率与 VaR 两条硬红线不受影响。
 - **监管舆情检查未接入数据源**，在审计清单里如实标为“未检查”。
@@ -159,9 +193,11 @@ flowchart TD
 │   │   └── reporter_agent.py       # 机构研报排版生成 Agent
 │   ├── api/                        # FastAPI 路由层
 │   │   ├── financial_router.py     # 投研分析、Runs 追溯、SSE 流式接口、模型配置
-│   │   └── portfolio_router.py     # 模拟盘账户资产、委托撮合接口
+│   │   ├── portfolio_router.py     # 模拟盘账户资产、委托撮合接口
+│   │   └── quant_router.py         # 【v5新增】量化因子库、回测、相关性与选股接口
 │   ├── core/                       # 工业级高可用韧性基础设施
-│   │   ├── config.py               # 全局超参数与环境配置加载器
+│   │   ├── config.py               # 全局超参数与环境配置加载器 (含 QuantLabSettings)
+│   │   ├── container.py            # 进程级依赖容器 (记忆库 / 分析服务 / 量化服务)
 │   │   ├── llm_provider.py         # OpenAI 协议兼容的大模型统一调度器
 │   │   ├── resilience.py           # 重试+指数退避+抖动、三态熔断器、令牌桶限流
 │   │   ├── observability.py        # 全链路 Trace/Span 调用追踪与性能统计
@@ -175,10 +211,28 @@ flowchart TD
 │   ├── models/                     # Pydantic 数据规范与协议契约
 │   │   ├── agent_state.py          # 全局 LangGraph 状态机字典类型 (FinancialAgentState)
 │   │   ├── schemas.py              # 研报、行情、情报、多空辩论、量化贡献表结构模型
-│   │   └── portfolio_schemas.py    # 模拟盘持仓、委托订单数据契约
+│   │   ├── portfolio_schemas.py    # 模拟盘持仓、委托订单数据契约
+│   │   └── quant_schemas.py        # 【v5新增】因子元数据、回测配置/结果与选股数据契约
+│   ├── quant/                      # 【v5新增】量化因子库与回测核心领域包 (面向A股日频+预留分钟频)
+│   │   ├── data/                   # 多频行情面板 (MarketPanel/Frequency)、股票池、缓存与合成数据
+│   │   │   ├── types.py            # Frequency 枚举与对齐面板 MarketPanel (含 intraday_panels 钩子)
+│   │   │   ├── universe.py         # A 股内置股票池、行业映射与板块涨跌停规则
+│   │   │   ├── panel_store.py      # BaseBarProvider 抽象、东财/腾讯日K拉取与按频率分区缓存
+│   │   │   └── synthetic.py        # 日频/分钟频合成面板生成器 (离线自检用)
+│   │   ├── factors/                # 因子库层
+│   │   │   ├── base.py             # BaseFactor 抽象基类与 FactorMeta 元数据契约
+│   │   │   ├── registry.py         # FactorRegistry 与 @register_factor 注册装饰器
+│   │   │   ├── price_volume.py     # 6 大风格 12 个内置 A 股量价因子
+│   │   │   └── composite.py        # 多因子截面标准化与加权合成器
+│   │   ├── backtest/               # 向量化因子回测与绩效评估引擎
+│   │   │   ├── engine.py           # FactorBacktestEngine (T+1 成交、不可交易过滤、样本内外切分)
+│   │   │   └── metrics.py          # RankIC、块自助法 CI、非重叠分层净值、换手与相关性矩阵
+│   │   ├── preprocessing.py        # 横截面预处理管道 (去极值/填缺失/市值行业中性化/标准化)
+│   │   ├── screener.py             # 最新截面 Top-N 选股器 (联动多 Agent 与模拟盘)
+│   │   └── store.py                # 量化回测结果 SQLite 持久化层
 │   ├── services/                   # 业务逻辑与协调服务层
 │   │   ├── analysis_service.py     # 投研编排服务 (支持同步与 SSE 流式双通道)
-│   │   └── runs_service.py         # 历史 Run 记录检索与复盘服务
+│   │   └── quant_service.py        # 【v5新增】量化数据同步、因子回测、相关性与选股编排服务
 │   └── tools/                      # 确定性量化分析与外部数据工具
 │       ├── scoring.py              # 【v3核心】四维量化打分引擎与权重聚合器
 │       ├── market_data.py          # 行情历史与财报接口 (集成东财/新浪/腾讯及离线沙箱)
@@ -210,7 +264,10 @@ flowchart TD
 │   ├── evaluate.py                 # 规则判分、工具召回、有据性、劫持率与配对 Bootstrap 评估器
 │   ├── run.py                      # 并发评测执行器 (支持断点续跑与测试集 COMPLETED 锁)
 │   └── runs/                       # 开发集 (dev) 与测试集 (test) 评测报告及完整轨迹
-├── tests/                          # 自动化测试套件 (125 个用例全部通过)
+├── tests/                          # 自动化测试套件 (含新增 26 个量化离线单测)
+│   ├── test_quant_factors.py       # 【v5新增】因子注册、无未来函数强制校验与分钟频扩展测试
+│   ├── test_quant_preprocessing.py # 【v5新增】去极值、标准化与市值/行业中性化测试
+│   ├── test_quant_backtest.py      # 【v5新增】零信号/植入信号回测、A股成交过滤与服务层端到端测试
 │   ├── test_v4_pure.py             # v4 Agent 循环、判分、续跑与测试集保护单测
 │   ├── test_v4_tools.py            # v4 13个工具、快照、故障/注入与任务集可复现测试
 │   ├── test_debate_mechanism.py    # 辩论机制统计函数手算自检测试
@@ -225,10 +282,15 @@ flowchart TD
 │   ├── test_risk_and_data.py       # 风控阈值一票否决、数据质量透传测试
 │   ├── test_schemas.py             # 数据模型契约测试
 │   └── test_service.py             # 业务服务层端到端集成测试
-├── data/                           # 本地持久化数据目录 (模拟盘账本等)
-│   └── paper_portfolio.json        # 模拟盘账户数据
+├── data/                           # 本地持久化数据目录 (模拟盘账本与量化缓存/记录)
+│   ├── paper_portfolio.json        # 模拟盘账户数据
+│   ├── quant.db                    # 量化回测历史 SQLite 数据库 (运行时自动生成)
+│   └── quant_cache/                # 多频行情本地缓存目录 (1d/、5m/ 等，运行时自动生成)
 ├── static/                         # 前端 Web 静态资源
-│   └── index.html                  # 现代化响应式投研交互看板
+│   ├── index.html                  # 首页：投研协同工作台（含左侧竖向可收起目录导航）
+│   ├── quant.html                  # 【v5新增】独立页面：量化因子实验室
+│   ├── quant.css                   # 【v5新增】左侧可收起导航栏与量化因子实验室样式表
+│   └── quant.js                    # 【v5新增】导航栏折叠状态、量化交互与原生 SVG 图表逻辑
 ├── .env.example                    # 环境变量配置模板
 ├── CHANGELOG.md                    # 详细版本升级与修改事实记录
 ├── main.py                         # 系统启动入口文件

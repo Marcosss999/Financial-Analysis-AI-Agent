@@ -219,6 +219,30 @@ class EngineeringSettings(BaseModel):
     )
 
 
+class QuantLabSettings(BaseModel):
+    """量化因子库与因子回测子系统配置（默认面向 A 股日频量价，预留分钟频扩展）"""
+    DB_PATH: str = Field(
+        default_factory=lambda: os.getenv("QUANT_DB_PATH", str(ROOT_DIR / "data" / "quant.db")),
+        description="量化回测记录 SQLite 路径",
+    )
+    CACHE_DIR: str = Field(
+        default_factory=lambda: os.getenv("QUANT_CACHE_DIR", str(ROOT_DIR / "data" / "quant_cache")),
+        description="多频行情面板本地缓存目录（按频率分目录存储）",
+    )
+    DEFAULT_UNIVERSE: str = Field(
+        default_factory=lambda: os.getenv("QUANT_DEFAULT_UNIVERSE", "hs300_core"),
+        description="默认股票池名称",
+    )
+    DEFAULT_FREQUENCY: str = Field(
+        default_factory=lambda: os.getenv("QUANT_DEFAULT_FREQUENCY", "1d"),
+        description="默认行情频率 (1d / 5m / 15m / 30m / 60m / 1m)",
+    )
+    DEFAULT_ROUND_TRIP_COST_BPS: float = Field(
+        default_factory=lambda: _env_float("QUANT_COST_BPS", 20.0),
+        description="默认双边交易成本（基点 bps，含佣金、印花税与滑点）",
+    )
+
+
 class Settings(BaseModel):
     """系统全局配置汇聚单例容器"""
     PROJECT_NAME: str = "基于LLM的金融分析多Agent协同系统 (Financial Multi-Agent Analysis Platform)"
@@ -230,6 +254,7 @@ class Settings(BaseModel):
     llm: LLMSettings = Field(default_factory=LLMSettings)
     debate: MultiAgentDebateSettings = Field(default_factory=MultiAgentDebateSettings)
     quant: QuantQuantEngineSettings = Field(default_factory=QuantQuantEngineSettings)
+    quant_lab: QuantLabSettings = Field(default_factory=QuantLabSettings)
     risk: RiskGuardrailSettings = Field(default_factory=RiskGuardrailSettings)
     eng: EngineeringSettings = Field(default_factory=EngineeringSettings)
     decision: DecisionSettings = Field(default_factory=DecisionSettings)

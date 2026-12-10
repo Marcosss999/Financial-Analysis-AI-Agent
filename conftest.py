@@ -9,6 +9,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 # 所以这里把 LLM_API_KEY 设为空串，即使开发机上的 .env 里有真实 Key，测试也走离线模拟引擎。
 os.environ["LLM_API_KEY"] = ""
 os.environ["MEMORY_DB_PATH"] = ":memory:"
+os.environ["QUANT_DB_PATH"] = ":memory:"
 os.environ["RATE_LIMIT_PER_MINUTE"] = "100000"
 
 import requests  # noqa: E402

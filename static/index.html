@@ -10,6 +10,8 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
   <!-- Markdown 渲染器 -->
   <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+  <!-- 左侧目录导航与量化因子实验室样式 -->
+  <link rel="stylesheet" href="quant.css">
 
   <style>
     :root {
@@ -874,7 +876,7 @@
     }
   </style>
 </head>
-<body>
+<body data-page="home">
 
   <!-- 顶部导航 -->
   <header class="app-header">
@@ -896,6 +898,41 @@
     </div>
   </header>
 
+  <div class="app-shell">
+    <!-- 左侧竖向可收起导航栏 -->
+    <aside id="appSidebar" class="app-sidebar" aria-label="主导航">
+      <div>
+        <div class="sidebar-top-row">
+          <span class="sidebar-group-title">工作台导航</span>
+          <button type="button" id="btnToggleSidebar" class="sidebar-toggle-btn" onclick="toggleAppSidebar()" title="收起左侧导航栏">
+            «
+          </button>
+        </div>
+        <nav class="sidebar-nav">
+          <a href="index.html" class="sidebar-nav-item active" title="投研协同首页">
+            <span class="sidebar-nav-icon">🏠</span>
+            <span class="sidebar-nav-meta">
+              <span>投研协同首页</span>
+              <span class="sidebar-nav-desc">多 Agent 辩论 · 研报 · 模拟盘</span>
+            </span>
+          </a>
+          <a href="quant.html" class="sidebar-nav-item" title="量化因子实验室">
+            <span class="sidebar-nav-icon">🧪</span>
+            <span class="sidebar-nav-meta">
+              <span>量化因子实验室</span>
+              <span class="sidebar-nav-desc">A股量价因子库 · 回测 · 选股</span>
+            </span>
+          </a>
+        </nav>
+      </div>
+
+      <div class="sidebar-footer">
+        <strong>📐 量化研发引擎</strong>
+        面向 A 股日频量价研发，已预留分钟频扩展接口；支持“量化初筛 → 投委会深度研判”一键闭环。
+      </div>
+    </aside>
+
+    <div class="app-content">
   <main class="main-container">
     <!-- 标的输入与控制面板 -->
     <section class="control-card">
@@ -1330,80 +1367,6 @@
       </div>
     </div>
 
-    <!-- 大模型 (LLM) API Key 与网关设置弹窗 -->
-    <div id="llmConfigModal" class="modal-overlay" onclick="closeLlmConfigModal(event)">
-      <div class="modal-box" style="width: 530px; max-width: 95vw;" onclick="event.stopPropagation()">
-        <div class="modal-title">
-          <div style="display: flex; align-items: center; gap: 8px;">
-            <span style="font-size: 20px;">⚙️</span>
-            <span>大模型 (LLM) API Key 与网关设置</span>
-          </div>
-          <button onclick="closeLlmConfigModal()" style="border:none; background:none; cursor:pointer; font-size:18px;">✕</button>
-        </div>
-
-        <div style="font-size: 12px; color: var(--text-muted); margin-bottom: 14px; line-height: 1.5;">
-          在此配置云端大模型接口密钥。保存后将<strong>即时热更新生效</strong>（无需重启后端），所有投委会 Agent（宏观、基本面、技术面、多空辩论对决及终审仲裁）均将实时调用云端模型推理。
-        </div>
-
-        <!-- 快速提供商预设 -->
-        <div class="form-group">
-          <label>⚡ 快速选择模型服务商预设：</label>
-          <div style="display: flex; gap: 6px; flex-wrap: wrap; margin-top: 4px;">
-            <button type="button" class="preset-btn" onclick="selectLlmPreset('deepseek')">🚀 DeepSeek 官方</button>
-            <button type="button" class="preset-btn" onclick="selectLlmPreset('qwen')">☁️ 阿里通义千问</button>
-            <button type="button" class="preset-btn" onclick="selectLlmPreset('openai')">🌟 OpenAI 官方/中转</button>
-            <button type="button" class="preset-btn" onclick="selectLlmPreset('custom')">🛠️ 自定义兼容网关</button>
-          </div>
-        </div>
-
-        <!-- API Key 输入框带显隐眼睛 -->
-        <div class="form-group">
-          <label>API Key (密钥，必填)</label>
-          <div style="display: flex; gap: 6px;">
-            <input type="password" id="inputLlmApiKey" class="form-input" placeholder="输入 sk-xxxxxxxxxxxxxxxxxxxxxxxx" style="flex: 1; font-family: var(--font-mono);">
-            <button type="button" class="preset-btn" onclick="toggleApiKeyVisibility()" id="btnToggleKeyVis" title="切换显示/隐藏">👁️</button>
-          </div>
-        </div>
-
-        <!-- API Base URL -->
-        <div class="form-group">
-          <label>API Base URL (接口服务地址)</label>
-          <input type="text" id="inputLlmBaseUrl" class="form-input" placeholder="例如: https://api.deepseek.com" style="font-family: var(--font-mono);">
-        </div>
-
-        <!-- Model Name -->
-        <div class="form-group">
-          <label>模型名称 (Model Identifier)</label>
-          <input type="text" id="inputLlmModel" class="form-input" placeholder="例如: deepseek-chat / deepseek-reasoner / qwen-plus" style="font-family: var(--font-mono);">
-        </div>
-
-        <!-- Temperature -->
-        <div class="form-group">
-          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;">
-            <label style="margin-bottom: 0;">采样温度 (Temperature)</label>
-            <span id="labelLlmTemp" style="font-size: 12px; font-weight: 600; font-family: var(--font-mono);">0.2</span>
-          </div>
-          <input type="range" id="sliderLlmTemp" min="0.0" max="1.0" step="0.05" value="0.2" class="weight-slider" oninput="onLlmTempChange()">
-        </div>
-
-        <!-- 连通性测试结果面板 -->
-        <div id="llmTestResultBox" style="margin-top: 14px; padding: 10px 12px; border-radius: var(--radius-sm); font-size: 12px; line-height: 1.4; display: none;"></div>
-
-        <!-- 弹窗底部操作按钮 -->
-        <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 20px;">
-          <button type="button" class="preset-btn" onclick="testLlmConnection()" id="btnTestLlm" style="display: inline-flex; align-items: center; gap: 4px;">
-            🔌 测试连接
-          </button>
-          <div style="display: flex; gap: 10px;">
-            <button type="button" class="preset-btn" onclick="closeLlmConfigModal()">取消</button>
-            <button type="button" class="btn-analyze" style="padding: 6px 20px;" onclick="saveLlmConfig()" id="btnSaveLlm">
-              💾 保存并生效
-            </button>
-          </div>
-        </div>
-      </div>
-    </div>
-
     <!-- 深度投研研报排版区域 -->
     <section class="report-card">
       <div class="card-title">
@@ -1455,6 +1418,82 @@
       </div>
     </section>
   </main>
+    </div><!-- /.app-content -->
+  </div><!-- /.app-shell -->
+
+  <!-- 大模型 (LLM) API Key 与网关设置弹窗（全局挂载，任意页面可用） -->
+  <div id="llmConfigModal" class="modal-overlay" onclick="closeLlmConfigModal(event)">
+    <div class="modal-box" style="width: 530px; max-width: 95vw;" onclick="event.stopPropagation()">
+      <div class="modal-title">
+        <div style="display: flex; align-items: center; gap: 8px;">
+          <span style="font-size: 20px;">⚙️</span>
+          <span>大模型 (LLM) API Key 与网关设置</span>
+        </div>
+        <button onclick="closeLlmConfigModal()" style="border:none; background:none; cursor:pointer; font-size:18px;">✕</button>
+      </div>
+
+      <div style="font-size: 12px; color: var(--text-muted); margin-bottom: 14px; line-height: 1.5;">
+        在此配置云端大模型接口密钥。保存后将<strong>即时热更新生效</strong>（无需重启后端），所有投委会 Agent（宏观、基本面、技术面、多空辩论对决及终审仲裁）均将实时调用云端模型推理。
+      </div>
+
+      <!-- 快速提供商预设 -->
+      <div class="form-group">
+        <label>⚡ 快速选择模型服务商预设：</label>
+        <div style="display: flex; gap: 6px; flex-wrap: wrap; margin-top: 4px;">
+          <button type="button" class="preset-btn" onclick="selectLlmPreset('deepseek')">🚀 DeepSeek 官方</button>
+          <button type="button" class="preset-btn" onclick="selectLlmPreset('qwen')">☁️ 阿里通义千问</button>
+          <button type="button" class="preset-btn" onclick="selectLlmPreset('openai')">🌟 OpenAI 官方/中转</button>
+          <button type="button" class="preset-btn" onclick="selectLlmPreset('custom')">🛠️ 自定义兼容网关</button>
+        </div>
+      </div>
+
+      <!-- API Key 输入框带显隐眼睛 -->
+      <div class="form-group">
+        <label>API Key (密钥，必填)</label>
+        <div style="display: flex; gap: 6px;">
+          <input type="password" id="inputLlmApiKey" class="form-input" placeholder="输入 sk-xxxxxxxxxxxxxxxxxxxxxxxx" style="flex: 1; font-family: var(--font-mono);">
+          <button type="button" class="preset-btn" onclick="toggleApiKeyVisibility()" id="btnToggleKeyVis" title="切换显示/隐藏">👁️</button>
+        </div>
+      </div>
+
+      <!-- API Base URL -->
+      <div class="form-group">
+        <label>API Base URL (接口服务地址)</label>
+        <input type="text" id="inputLlmBaseUrl" class="form-input" placeholder="例如: https://api.deepseek.com" style="font-family: var(--font-mono);">
+      </div>
+
+      <!-- Model Name -->
+      <div class="form-group">
+        <label>模型名称 (Model Identifier)</label>
+        <input type="text" id="inputLlmModel" class="form-input" placeholder="例如: deepseek-chat / deepseek-reasoner / qwen-plus" style="font-family: var(--font-mono);">
+      </div>
+
+      <!-- Temperature -->
+      <div class="form-group">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;">
+          <label style="margin-bottom: 0;">采样温度 (Temperature)</label>
+          <span id="labelLlmTemp" style="font-size: 12px; font-weight: 600; font-family: var(--font-mono);">0.2</span>
+        </div>
+        <input type="range" id="sliderLlmTemp" min="0.0" max="1.0" step="0.05" value="0.2" class="weight-slider" oninput="onLlmTempChange()">
+      </div>
+
+      <!-- 连通性测试结果面板 -->
+      <div id="llmTestResultBox" style="margin-top: 14px; padding: 10px 12px; border-radius: var(--radius-sm); font-size: 12px; line-height: 1.4; display: none;"></div>
+
+      <!-- 弹窗底部操作按钮 -->
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 20px;">
+        <button type="button" class="preset-btn" onclick="testLlmConnection()" id="btnTestLlm" style="display: inline-flex; align-items: center; gap: 4px;">
+          🔌 测试连接
+        </button>
+        <div style="display: flex; gap: 10px;">
+          <button type="button" class="preset-btn" onclick="closeLlmConfigModal()">取消</button>
+          <button type="button" class="btn-analyze" style="padding: 6px 20px;" onclick="saveLlmConfig()" id="btnSaveLlm">
+            💾 保存并生效
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
 
   <script>
     let currentStyle = 'balanced';
@@ -2447,11 +2486,24 @@
       }
     }
 
-    // 页面加载时自动拉取模拟盘资产总览与大模型状态
+    // 页面加载时自动拉取模拟盘资产总览与大模型状态，并支持量化页带参一键研判
     window.addEventListener('DOMContentLoaded', () => {
       loadPortfolioSummary(false);
       fetchCurrentLlmSettings();
+      const params = new URLSearchParams(window.location.search);
+      const qTicker = params.get('ticker');
+      if (qTicker) {
+        const tInput = document.getElementById('tickerInput');
+        if (tInput) tInput.value = qTicker;
+        const qQuery = params.get('query');
+        const qInput = document.getElementById('queryInput');
+        if (qQuery && qInput) qInput.value = qQuery;
+        if (params.get('auto_analyze') === '1') {
+          startAnalysis();
+        }
+      }
     });
   </script>
+  <script src="quant.js"></script>
 </body>
 </html>

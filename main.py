@@ -21,6 +21,7 @@ from app.core.llm_provider import llm_provider
 from app.core.middleware import RateLimitMiddleware
 from app.api.financial_router import router as financial_router
 from app.api.portfolio_router import router as portfolio_router
+from app.api.quant_router import router as quant_router
 
 # 静态前端资源目录
 STATIC_DIR = Path(__file__).resolve().parent / "static"
@@ -63,11 +64,13 @@ app.add_middleware(
 # 限流：仅作用于会触发 LLM 调用的 POST 接口
 app.add_middleware(RateLimitMiddleware, limiter=rate_limiter)
 
-# 注册金融投研业务与模拟盘 API 路由
+# 注册金融投研业务、模拟盘与量化因子实验室 API 路由
 app.include_router(financial_router, prefix=settings.API_PREFIX)
 app.include_router(financial_router)  # 兼顾根路径直接访问
 app.include_router(portfolio_router, prefix=settings.API_PREFIX)
 app.include_router(portfolio_router)
+app.include_router(quant_router, prefix=settings.API_PREFIX)
+app.include_router(quant_router)
 
 
 @app.get("/health", tags=["System Health"])

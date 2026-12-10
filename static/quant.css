@@ -1,0 +1,921 @@
+/* ============================================================================
+ * 左侧竖向可收起目录导航 & 「量化因子实验室」样式表 (static/quant.css)
+ * 独立完整定义通用变量与卡片基础样式，确保 index.html 与 quant.html 视觉完全一致
+ * ============================================================================ */
+
+:root {
+  --bg-canvas: #fcfbf9;
+  --bg-surface: #ffffff;
+  --bg-surface-soft: #f6f5f1;
+  --bg-surface-hover: #f0eee8;
+  --border-subtle: #eae7df;
+  --border-strong: #ded9cf;
+  --text-main: #201f1e;
+  --text-muted: #6b6863;
+  --text-sub: #949089;
+  --accent-primary: #cc6b49;
+  --accent-primary-hover: #b85c3b;
+  --accent-primary-subtle: #fbf0ec;
+  --bull-green: #15803d;
+  --bull-bg: #f0fdf4;
+  --bear-red: #b91c1c;
+  --bear-bg: #fef2f2;
+  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: 'JetBrains Mono', Consolas, monospace;
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.04);
+  --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.05);
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --sidebar-width: 228px;
+  --sidebar-collapsed-width: 64px;
+}
+
+/* ============================================================================
+ * 应用主壳：左侧竖向可收起导航栏 + 右侧主内容区
+ * ============================================================================ */
+
+.app-shell {
+  display: flex;
+  min-height: calc(100vh - 63px);
+  align-items: stretch;
+}
+
+.app-sidebar {
+  width: var(--sidebar-width);
+  flex-shrink: 0;
+  background: var(--bg-surface);
+  border-right: 1px solid var(--border-subtle);
+  padding: 14px 10px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  position: sticky;
+  top: 63px;
+  height: calc(100vh - 63px);
+  overflow-y: auto;
+  overflow-x: hidden;
+  z-index: 30;
+  transition: width 0.2s ease, padding 0.2s ease;
+}
+
+.sidebar-top-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 2px 6px 10px;
+  margin-bottom: 4px;
+  border-bottom: 1px dashed var(--border-subtle);
+}
+
+.sidebar-group-title {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--text-sub);
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.sidebar-toggle-btn {
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface-soft);
+  color: var(--text-muted);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+  flex-shrink: 0;
+  transition: all 0.15s ease;
+}
+
+.sidebar-toggle-btn:hover {
+  background: var(--bg-surface-hover);
+  color: var(--accent-primary);
+  border-color: var(--border-strong);
+}
+
+.sidebar-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.sidebar-nav-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 11px;
+  border-radius: var(--radius-md);
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-muted);
+  font-family: inherit;
+  font-size: 13.5px;
+  font-weight: 500;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  white-space: nowrap;
+}
+
+.sidebar-nav-item:hover {
+  background: var(--bg-surface-soft);
+  color: var(--text-main);
+}
+
+.sidebar-nav-item.active {
+  background: var(--accent-primary-subtle);
+  border-color: #f5d4c7;
+  color: var(--accent-primary);
+  font-weight: 600;
+  box-shadow: 0 1px 2px rgba(204, 107, 73, 0.08);
+}
+
+.sidebar-nav-icon {
+  width: 24px;
+  text-align: center;
+  font-size: 16px;
+  flex-shrink: 0;
+}
+
+.sidebar-nav-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.sidebar-nav-desc {
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--text-sub);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sidebar-nav-item.active .sidebar-nav-desc {
+  color: #b86c51;
+}
+
+.sidebar-footer {
+  margin-top: 16px;
+  padding: 11px 12px;
+  border-radius: var(--radius-md);
+  background: var(--bg-surface-soft);
+  border: 1px solid var(--border-subtle);
+  font-size: 11.5px;
+  color: var(--text-muted);
+  line-height: 1.55;
+}
+
+.sidebar-footer strong {
+  color: var(--text-main);
+  display: block;
+  margin-bottom: 4px;
+}
+
+/* 左侧导航栏收起状态 */
+.app-sidebar.collapsed {
+  width: var(--sidebar-collapsed-width);
+  padding: 14px 8px;
+}
+
+.app-sidebar.collapsed .sidebar-top-row {
+  justify-content: center;
+  padding: 2px 0 10px;
+}
+
+.app-sidebar.collapsed .sidebar-group-title,
+.app-sidebar.collapsed .sidebar-nav-meta,
+.app-sidebar.collapsed .sidebar-footer {
+  display: none;
+}
+
+.app-sidebar.collapsed .sidebar-nav-item {
+  justify-content: center;
+  padding: 10px 0;
+}
+
+.app-content {
+  flex: 1;
+  min-width: 0;
+}
+
+/* ============================================================================
+ * 独立量化页基础排版（与首页共用风格）
+ * ============================================================================ */
+
+body.quant-standalone {
+  margin: 0;
+  background-color: var(--bg-canvas);
+  color: var(--text-main);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+body.quant-standalone * {
+  box-sizing: border-box;
+}
+
+body.quant-standalone .app-header {
+  background: var(--bg-surface);
+  border-bottom: 1px solid var(--border-subtle);
+  padding: 14px 28px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  position: sticky;
+  top: 0;
+  z-index: 50;
+}
+
+body.quant-standalone .brand-section {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+body.quant-standalone .brand-logo {
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-sm);
+  background: var(--accent-primary);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  font-weight: 700;
+  font-size: 16px;
+}
+
+body.quant-standalone .brand-title {
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+body.quant-standalone .brand-subtitle {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+body.quant-standalone .header-badges {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+body.quant-standalone .badge {
+  font-size: 11px;
+  font-weight: 500;
+  padding: 3px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface-soft);
+  color: var(--text-muted);
+}
+
+body.quant-standalone .badge-accent {
+  background: var(--accent-primary-subtle);
+  color: var(--accent-primary);
+  border-color: #f5d4c7;
+}
+
+body.quant-standalone .main-container {
+  max-width: 1360px;
+  margin: 0 auto;
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+body.quant-standalone .card-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-main);
+  margin-bottom: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+body.quant-standalone .preset-btn {
+  background: var(--bg-surface-soft);
+  border: 1px solid var(--border-subtle);
+  border-radius: 999px;
+  padding: 5px 12px;
+  font-size: 12px;
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+body.quant-standalone .preset-btn:hover {
+  background: var(--bg-surface-hover);
+  color: var(--text-main);
+  border-color: var(--border-strong);
+}
+
+body.quant-standalone .btn-analyze {
+  height: 40px;
+  background: var(--accent-primary);
+  color: #fff;
+  border: none;
+  border-radius: var(--radius-md);
+  font-weight: 600;
+  font-size: 14px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  transition: background 0.15s ease;
+}
+
+body.quant-standalone .btn-analyze:hover {
+  background: var(--accent-primary-hover);
+}
+
+body.quant-standalone .btn-analyze:disabled {
+  background: var(--border-strong);
+  cursor: not-allowed;
+}
+
+body.quant-standalone .stat-label {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+body.quant-standalone .stat-desc {
+  font-size: 11px;
+  color: var(--text-sub);
+}
+
+body.quant-standalone .portfolio-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+body.quant-standalone .portfolio-table th,
+body.quant-standalone .portfolio-table td {
+  border: 1px solid var(--border-subtle);
+  padding: 10px 12px;
+  text-align: left;
+}
+
+body.quant-standalone .portfolio-table th {
+  background: var(--bg-surface-soft);
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+body.quant-standalone .portfolio-table tr:hover {
+  background: var(--bg-surface-soft);
+}
+
+body.quant-standalone .pnl-pos {
+  color: var(--bear-red);
+  font-weight: 600;
+}
+
+body.quant-standalone .pnl-neg {
+  color: var(--bull-green);
+  font-weight: 600;
+}
+
+body.quant-standalone .badge-strategy {
+  display: inline-block;
+  padding: 2px 7px;
+  border-radius: 4px;
+  background: #f3f4f6;
+  color: #374151;
+  font-size: 11px;
+  border: 1px solid #e5e7eb;
+}
+
+body.quant-standalone .act-btn {
+  padding: 4px 8px;
+  font-size: 11px;
+  border-radius: 4px;
+  border: 1px solid var(--border-subtle);
+  background: #fff;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+
+body.quant-standalone .act-btn:hover {
+  background: var(--bg-surface-hover);
+}
+
+body.quant-standalone .act-btn.re-analyze {
+  color: var(--accent-primary);
+  border-color: #fdba74;
+}
+
+/* ============================================================================
+ * 量化因子实验室页面专属组件样式
+ * ============================================================================ */
+
+.qlab-header-card {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  padding: 18px 22px;
+  box-shadow: var(--shadow-sm);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.qlab-header-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.qlab-title {
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--text-main);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.qlab-subtitle {
+  font-size: 12.5px;
+  color: var(--text-muted);
+  margin-top: 3px;
+}
+
+.qlab-mode-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.qlab-subtabs {
+  display: flex;
+  gap: 8px;
+  border-top: 1px dashed var(--border-subtle);
+  padding-top: 12px;
+  flex-wrap: wrap;
+}
+
+.qlab-subtab-btn {
+  padding: 7px 14px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface-soft);
+  color: var(--text-muted);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.qlab-subtab-btn:hover {
+  background: var(--bg-surface-hover);
+  color: var(--text-main);
+}
+
+.qlab-subtab-btn.active {
+  background: var(--accent-primary);
+  border-color: var(--accent-primary);
+  color: #fff;
+  font-weight: 600;
+}
+
+.qlab-subview {
+  display: none;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.qlab-subview.active {
+  display: flex;
+}
+
+.qlab-workspace-grid {
+  display: grid;
+  grid-template-columns: 1.05fr 1fr;
+  gap: 20px;
+  align-items: start;
+}
+
+.qlab-card {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  padding: 18px 20px;
+  box-shadow: var(--shadow-sm);
+}
+
+.qlab-cat-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+
+.qlab-cat-pill {
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface-soft);
+  color: var(--text-muted);
+  font-size: 11.5px;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+
+.qlab-cat-pill:hover {
+  border-color: var(--border-strong);
+  color: var(--text-main);
+}
+
+.qlab-cat-pill.active {
+  background: var(--accent-primary-subtle);
+  border-color: var(--accent-primary);
+  color: var(--accent-primary);
+  font-weight: 600;
+}
+
+.qlab-factor-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 440px;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+.qlab-factor-item {
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  padding: 10px 12px;
+  background: var(--bg-surface-soft);
+  cursor: pointer;
+  transition: all 0.15s ease;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.qlab-factor-item:hover {
+  border-color: var(--border-strong);
+  background: var(--bg-surface-hover);
+}
+
+.qlab-factor-item.selected {
+  border-color: var(--accent-primary);
+  background: var(--accent-primary-subtle);
+}
+
+.qlab-factor-row-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.qlab-factor-name {
+  font-weight: 600;
+  font-size: 13px;
+  color: var(--text-main);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.qlab-factor-code {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--accent-primary);
+  background: #fff;
+  border: 1px solid #f5d4c7;
+  padding: 1px 6px;
+  border-radius: 4px;
+}
+
+.qlab-factor-desc {
+  font-size: 11.5px;
+  color: var(--text-muted);
+  line-height: 1.45;
+}
+
+.qlab-factor-tags {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-top: 2px;
+}
+
+.qlab-mini-tag {
+  font-size: 10.5px;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: #fff;
+  border: 1px solid var(--border-subtle);
+  color: var(--text-sub);
+  font-family: var(--font-mono);
+}
+
+.qlab-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.qlab-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.qlab-field label {
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--text-muted);
+}
+
+.qlab-input,
+.qlab-select {
+  width: 100%;
+  height: 36px;
+  padding: 0 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface);
+  color: var(--text-main);
+  font-family: inherit;
+  font-size: 13px;
+  outline: none;
+}
+
+.qlab-input:focus,
+.qlab-select:focus {
+  border-color: var(--accent-primary);
+  box-shadow: 0 0 0 2px var(--accent-primary-subtle);
+}
+
+.qlab-checks-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  padding: 10px 12px;
+  background: var(--bg-surface-soft);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  font-size: 12.5px;
+}
+
+.qlab-checks-row label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  cursor: pointer;
+  color: var(--text-main);
+  margin: 0;
+}
+
+.qlab-composite-box {
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: #fff8f5;
+  border: 1px dashed #e6b8a8;
+  font-size: 12px;
+}
+
+.qlab-composite-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.qlab-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: #fff;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  padding: 3px 9px;
+  font-size: 11.5px;
+  font-family: var(--font-mono);
+}
+
+.qlab-chip input {
+  width: 46px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 4px;
+  padding: 1px 4px;
+  font-size: 11px;
+  font-family: var(--font-mono);
+  text-align: center;
+}
+
+.qlab-chip button {
+  border: none;
+  background: none;
+  color: var(--text-sub);
+  cursor: pointer;
+  font-size: 12px;
+  padding: 0 2px;
+}
+
+.qlab-chip button:hover {
+  color: var(--bear-red);
+}
+
+.qlab-status-banner {
+  padding: 10px 14px;
+  border-radius: var(--radius-md);
+  font-size: 12.5px;
+  line-height: 1.5;
+  display: none;
+}
+
+.qlab-status-banner.info {
+  display: block;
+  background: var(--bg-surface-soft);
+  border: 1px solid var(--border-strong);
+  color: var(--text-muted);
+}
+
+.qlab-status-banner.success {
+  display: block;
+  background: #f0fdf4;
+  border: 1px solid #bbf7d0;
+  color: var(--bull-green);
+}
+
+.qlab-status-banner.error {
+  display: block;
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  color: var(--bear-red);
+}
+
+.qlab-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.qlab-kpi-card {
+  background: var(--bg-surface-soft);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.qlab-kpi-val {
+  font-size: 17px;
+  font-weight: 700;
+  font-family: var(--font-mono);
+  color: var(--text-main);
+}
+
+.qlab-kpi-val.pos {
+  color: var(--bear-red);
+}
+
+.qlab-kpi-val.neg {
+  color: var(--bull-green);
+}
+
+.qlab-charts-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+.qlab-chart-box {
+  background: var(--bg-surface-soft);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  padding: 14px;
+}
+
+.qlab-chart-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-main);
+  margin-bottom: 8px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.qlab-chart-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  font-size: 11px;
+  color: var(--text-muted);
+  margin-bottom: 8px;
+}
+
+.qlab-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.qlab-legend-swatch {
+  width: 10px;
+  height: 3px;
+  border-radius: 2px;
+  display: inline-block;
+}
+
+.qlab-svg-wrap {
+  width: 100%;
+  min-height: 240px;
+  background: #fff;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  padding: 6px;
+}
+
+.qlab-svg-wrap svg {
+  width: 100%;
+  height: 240px;
+  display: block;
+}
+
+.qlab-corr-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12.5px;
+  font-family: var(--font-mono);
+}
+
+.qlab-corr-table th,
+.qlab-corr-table td {
+  border: 1px solid var(--border-subtle);
+  padding: 9px 10px;
+  text-align: center;
+}
+
+.qlab-corr-table th {
+  background: var(--bg-surface-soft);
+  color: var(--text-main);
+  font-weight: 600;
+}
+
+.qlab-pct-bar {
+  width: 90px;
+  height: 7px;
+  background: var(--border-subtle);
+  border-radius: 999px;
+  overflow: hidden;
+  display: inline-block;
+  vertical-align: middle;
+  margin-right: 6px;
+}
+
+.qlab-pct-fill {
+  height: 100%;
+  background: var(--accent-primary);
+  border-radius: 999px;
+}
+
+@media (max-width: 1180px) {
+  .qlab-kpi-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .qlab-charts-grid,
+  .qlab-workspace-grid {
+    grid-template-columns: 1fr;
+  }
+}

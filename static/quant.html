@@ -1,0 +1,439 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>量化因子实验室 | Financial Multi-Agent</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="quant.css">
+</head>
+<body class="quant-standalone" data-page="quant">
+
+  <!-- 顶部导航 -->
+  <header class="app-header">
+    <div class="brand-section">
+      <div class="brand-logo">F</div>
+      <div>
+        <div class="brand-title">Financial Multi-Agent Analysis Platform</div>
+        <div class="brand-subtitle">量化因子实验室 · A 股日频量价研发 · 预留分钟频扩展</div>
+      </div>
+    </div>
+    <div class="header-badges">
+      <a href="index.html" class="badge badge-accent" style="text-decoration:none;font-weight:600;">🏠 返回投研协同首页</a>
+      <span class="badge">A-Share T+1</span>
+      <span class="badge">Block Bootstrap CI</span>
+    </div>
+  </header>
+
+  <div class="app-shell">
+    <!-- 左侧竖向可收起导航栏 -->
+    <aside id="appSidebar" class="app-sidebar" aria-label="主导航">
+      <div>
+        <div class="sidebar-top-row">
+          <span class="sidebar-group-title">工作台导航</span>
+          <button type="button" id="btnToggleSidebar" class="sidebar-toggle-btn" onclick="toggleAppSidebar()" title="收起左侧导航栏">
+            «
+          </button>
+        </div>
+        <nav class="sidebar-nav">
+          <a href="index.html" class="sidebar-nav-item" title="投研协同首页">
+            <span class="sidebar-nav-icon">🏠</span>
+            <span class="sidebar-nav-meta">
+              <span>投研协同首页</span>
+              <span class="sidebar-nav-desc">多 Agent 辩论 · 研报 · 模拟盘</span>
+            </span>
+          </a>
+          <a href="quant.html" class="sidebar-nav-item active" title="量化因子实验室">
+            <span class="sidebar-nav-icon">🧪</span>
+            <span class="sidebar-nav-meta">
+              <span>量化因子实验室</span>
+              <span class="sidebar-nav-desc">A股量价因子库 · 回测 · 选股</span>
+            </span>
+          </a>
+        </nav>
+      </div>
+
+      <div class="sidebar-footer">
+        <strong>📐 量化研发引擎</strong>
+        面向 A 股日频量价研发，已预留分钟频扩展接口；支持“量化初筛 → 投委会深度研判”一键闭环。
+      </div>
+    </aside>
+
+    <!-- 右侧量化实验室主体 -->
+    <div class="app-content">
+      <main class="main-container">
+        <!-- 顶部标题、数据模式与子视图导航 -->
+        <section class="qlab-header-card">
+          <div class="qlab-header-top">
+            <div>
+              <div class="qlab-title">
+                <span>🧪 量化因子实验室</span>
+                <span id="qlabFactorCountBadge" class="badge badge-accent">12 个内置量价因子</span>
+                <span class="badge">A股日频量价 · 预留分钟频</span>
+              </div>
+              <div class="qlab-subtitle">
+                统一横截面面板计算 · 严格无未来函数（T 日信号 → T+1 开盘建仓）· 停牌与一字涨跌停过滤 · 块自助法 95% 置信区间检验
+              </div>
+            </div>
+            <div class="qlab-mode-bar">
+              <button id="btnSyncQuantData" type="button" class="preset-btn" onclick="syncQuantMarketData()">
+                🔄 同步 A 股行情缓存
+              </button>
+              <label style="display:inline-flex;align-items:center;gap:5px;font-size:12.5px;cursor:pointer;padding:4px 10px;border-radius:999px;background:var(--bg-surface-soft);border:1px solid var(--border-subtle);">
+                <input type="checkbox" id="qUseSynthetic" onchange="onDataSourceModeChange()">
+                <span>🧪 离线合成数据自检</span>
+              </label>
+              <div id="qPlantedWrap" style="display:none;align-items:center;gap:6px;font-size:12px;">
+                <span style="color:var(--text-muted);">植入反转强度:</span>
+                <input id="qPlantedSignal" type="number" step="0.2" min="0" max="3" value="1.2" class="qlab-input" style="width:68px;height:30px;">
+              </div>
+            </div>
+          </div>
+
+          <div class="qlab-subtabs">
+            <button type="button" class="qlab-subtab-btn active" data-qtab="backtest" onclick="switchQuantSubTab('backtest')">📚 因子库与单/多因子回测</button>
+            <button type="button" class="qlab-subtab-btn" data-qtab="screen" onclick="switchQuantSubTab('screen')">🎯 最新截面选股 & 投委会联动</button>
+            <button type="button" class="qlab-subtab-btn" data-qtab="correlation" onclick="switchQuantSubTab('correlation')">🔗 多因子相关性矩阵</button>
+            <button type="button" class="qlab-subtab-btn" data-qtab="history" onclick="switchQuantSubTab('history')">🕘 历史回测记录复盘</button>
+          </div>
+        </section>
+
+        <!-- 全局状态提示条 -->
+        <div id="qlabStatusBanner" class="qlab-status-banner"></div>
+
+        <!-- 子视图 1：因子库浏览 + 回测配置 + 回测结果看板 -->
+        <div id="qtab-backtest" class="qlab-subview active">
+          <div class="qlab-workspace-grid">
+            <!-- 左：内置量价因子库浏览器 -->
+            <section class="qlab-card">
+              <div class="card-title">
+                <span>📦 内置量价因子库</span>
+                <span style="font-size:11.5px;color:var(--text-sub);font-weight:400;">点击选中单因子 · 点【+ 加入组合】构建多因子合成</span>
+              </div>
+              <div id="qlabCategoryPills" class="qlab-cat-pills"></div>
+              <div id="qlabFactorList" class="qlab-factor-list">
+                <div style="text-align:center;color:var(--text-sub);padding:24px;">正在加载因子库...</div>
+              </div>
+            </section>
+
+            <!-- 右：回测参数与横截面预处理配置台 -->
+            <section class="qlab-card" style="display:flex;flex-direction:column;gap:12px;">
+              <div class="card-title" style="margin-bottom:2px;">
+                <span>⚙️ 回测参数与横截面预处理</span>
+                <span class="badge">T+1 严格因果</span>
+              </div>
+
+              <div id="qlabActiveTargetBox" class="qlab-composite-box">
+                <strong>🎯 当前回测/选股目标：rev_5d</strong>
+              </div>
+
+              <div class="qlab-form-grid">
+                <div class="qlab-field">
+                  <label>A 股股票池</label>
+                  <select id="qUniverseSelect" class="qlab-select">
+                    <option value="hs300_core">沪深300核心30股 (30股)</option>
+                    <option value="demo_small">轻量演示10股池 (10股)</option>
+                  </select>
+                </div>
+                <div class="qlab-field">
+                  <label>行情频率（日频为主，预留分钟频）</label>
+                  <select id="qFreqSelect" class="qlab-select">
+                    <option value="1d" selected>1d · 日频 (默认)</option>
+                    <option value="60m">60m · 60分钟 (需分钟源/合成)</option>
+                    <option value="15m">15m · 15分钟 (需分钟源/合成)</option>
+                    <option value="5m">5m · 5分钟 (需分钟源/合成)</option>
+                  </select>
+                </div>
+                <div class="qlab-field">
+                  <label>起始日期</label>
+                  <input id="qStartDate" type="date" class="qlab-input" value="2022-01-01">
+                </div>
+                <div class="qlab-field">
+                  <label>截止日期</label>
+                  <input id="qEndDate" type="date" class="qlab-input" value="2025-12-31">
+                </div>
+                <div class="qlab-field">
+                  <label>主持有期 (bar / 交易日)</label>
+                  <select id="qPrimaryHorizon" class="qlab-select">
+                    <option value="1">1 期</option>
+                    <option value="5" selected>5 期（周频调仓）</option>
+                    <option value="10">10 期（双周调仓）</option>
+                    <option value="20">20 期（月频调仓）</option>
+                  </select>
+                </div>
+                <div class="qlab-field">
+                  <label>分层组数 / 往返费率 (bps)</label>
+                  <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+                    <select id="qQuantiles" class="qlab-select">
+                      <option value="5" selected>5 分位</option>
+                      <option value="10">10 分位</option>
+                    </select>
+                    <input id="qCostBps" type="number" min="0" step="5" value="20" class="qlab-input" title="双边往返成本 bps">
+                  </div>
+                </div>
+                <div class="qlab-field">
+                  <label>去极值方法</label>
+                  <select id="qWinsorize" class="qlab-select">
+                    <option value="mad" selected>MAD 中位数绝对偏差</option>
+                    <option value="sigma">3-Sigma 标准差</option>
+                    <option value="quantile">分位数缩尾</option>
+                    <option value="none">不去极值</option>
+                  </select>
+                </div>
+                <div class="qlab-field">
+                  <label>截面标准化 / 成交口径</label>
+                  <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+                    <select id="qStandardize" class="qlab-select">
+                      <option value="zscore" selected>Z-Score</option>
+                      <option value="rank">Rank [-1,1]</option>
+                      <option value="none">不标准化</option>
+                    </select>
+                    <select id="qEntryMode" class="qlab-select">
+                      <option value="next_open_to_open" selected>T+1开→T+1+h开</option>
+                      <option value="next_open_to_close">T+1开→T+h收</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="qlab-field">
+                  <label>训练集截止日 (选填，样本内外切分)</label>
+                  <input id="qTrainEnd" type="date" class="qlab-input" value="">
+                </div>
+                <div class="qlab-field">
+                  <label>验证集截止日 (选填)</label>
+                  <input id="qValidEnd" type="date" class="qlab-input" value="">
+                </div>
+              </div>
+
+              <div class="qlab-checks-row">
+                <label><input type="checkbox" id="qFilterUntradable" checked> 过滤停牌 / 一字涨跌停</label>
+                <label><input type="checkbox" id="qNeutralInd"> 行业中性化</label>
+                <label><input type="checkbox" id="qNeutralMcap"> 对数市值中性化</label>
+              </div>
+
+              <button id="btnRunQuantBacktest" type="button" class="btn-analyze" style="width:100%;" onclick="runQuantBacktest()">
+                🚀 运行因子回测
+              </button>
+            </section>
+          </div>
+
+          <!-- 回测结果可视化看板 -->
+          <section id="qlabResultSection" class="qlab-card" style="display:none;">
+            <div class="card-title">
+              <span>📊 因子回测绩效与诊断看板</span>
+              <span id="qlabResultMeta" class="badge">--</span>
+            </div>
+
+            <!-- 6 项核心 KPI -->
+            <div class="qlab-kpi-grid">
+              <div class="qlab-kpi-card">
+                <span class="stat-label">RankIC 均值</span>
+                <span id="qKpiIcMean" class="qlab-kpi-val">--</span>
+                <span id="qKpiIcCi" class="stat-desc">95%CI: --</span>
+              </div>
+              <div class="qlab-kpi-card">
+                <span class="stat-label">IC_IR</span>
+                <span id="qKpiIcIr" class="qlab-kpi-val">--</span>
+                <span id="qKpiIcWin" class="stat-desc">IC胜率: --</span>
+              </div>
+              <div class="qlab-kpi-card">
+                <span class="stat-label">分层单调性</span>
+                <span id="qKpiMono" class="qlab-kpi-val">--</span>
+                <span id="qKpiHorizon" class="stat-desc">主持有期: --</span>
+              </div>
+              <div class="qlab-kpi-card">
+                <span class="stat-label">多空净年化收益</span>
+                <span id="qKpiLsRet" class="qlab-kpi-val">--</span>
+                <span id="qKpiLsSharpe" class="stat-desc">夏普 / 回撤: --</span>
+              </div>
+              <div class="qlab-kpi-card">
+                <span class="stat-label">多头(Top)净年化</span>
+                <span id="qKpiLoRet" class="qlab-kpi-val">--</span>
+                <span id="qKpiLoSharpe" class="stat-desc">多头夏普: --</span>
+              </div>
+              <div class="qlab-kpi-card">
+                <span class="stat-label">多头平均单边换手</span>
+                <span id="qKpiTurnover" class="qlab-kpi-val">--</span>
+                <span id="qKpiBotTurnover" class="stat-desc">空头换手: --</span>
+              </div>
+            </div>
+
+            <!-- 原生 SVG 双图 -->
+            <div class="qlab-charts-grid">
+              <div class="qlab-chart-box">
+                <div class="qlab-chart-title">
+                  <span>📈 分层组合净值曲线（Q1 最低 → Qn 最高）</span>
+                </div>
+                <div id="qNavChartLegend" class="qlab-chart-legend"></div>
+                <div id="qNavChartWrap" class="qlab-svg-wrap"></div>
+              </div>
+              <div class="qlab-chart-box">
+                <div class="qlab-chart-title">
+                  <span>📉 累计 RankIC 曲线与逐期 IC 柱状图</span>
+                  <span style="font-size:11px;color:var(--text-sub);font-weight:400;">橙线: 累计 IC · 柱条: 单期 IC</span>
+                </div>
+                <div class="qlab-chart-legend">
+                  <span class="qlab-legend-item"><span class="qlab-legend-swatch" style="background:#cc6b49;"></span>累计 RankIC</span>
+                  <span class="qlab-legend-item"><span class="qlab-legend-swatch" style="background:rgba(204,107,73,0.45);height:8px;"></span>正 IC 期</span>
+                  <span class="qlab-legend-item"><span class="qlab-legend-swatch" style="background:rgba(21,128,61,0.40);height:8px;"></span>负 IC 期</span>
+                </div>
+                <div id="qIcChartWrap" class="qlab-svg-wrap"></div>
+              </div>
+            </div>
+
+            <!-- 多持有期 IC 衰减表 -->
+            <div style="margin-top:8px;">
+              <div style="font-size:13px;font-weight:600;margin-bottom:8px;">⏱️ 多持有期 IC 衰减表（块自助法 95% 置信区间）</div>
+              <div style="overflow-x:auto;">
+                <table class="portfolio-table">
+                  <thead>
+                    <tr>
+                      <th>持有期</th>
+                      <th>有效截面数</th>
+                      <th>IC 均值</th>
+                      <th>IC 标准差</th>
+                      <th>IC_IR</th>
+                      <th>IC 胜率</th>
+                      <th>95% 块自助置信区间</th>
+                    </tr>
+                  </thead>
+                  <tbody id="qIcDecayBody"></tbody>
+                </table>
+              </div>
+            </div>
+
+            <!-- 样本内外切分表（按需展示） -->
+            <div id="qSplitIcCard" style="display:none;margin-top:16px;">
+              <div style="font-size:13px;font-weight:600;margin-bottom:8px;">🛡️ 样本内外切分检验（Train / Valid / Test 防过拟合）</div>
+              <div style="overflow-x:auto;">
+                <table class="portfolio-table">
+                  <thead>
+                    <tr>
+                      <th>区间</th>
+                      <th>有效截面数</th>
+                      <th>IC 均值</th>
+                      <th>IC_IR</th>
+                      <th>IC 胜率</th>
+                      <th>95% CI</th>
+                    </tr>
+                  </thead>
+                  <tbody id="qSplitIcBody"></tbody>
+                </table>
+              </div>
+            </div>
+          </section>
+        </div>
+
+        <!-- 子视图 2：截面选股 & 投委会一键联动 -->
+        <div id="qtab-screen" class="qlab-subview">
+          <section class="qlab-card">
+            <div class="card-title">
+              <span>🎯 最新截面选股器（量化初筛 → 投委会深度研判闭环）</span>
+              <span id="qScreenMeta" class="badge">等待筛选</span>
+            </div>
+            <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end;margin-bottom:14px;">
+              <div class="qlab-field" style="min-width:200px;">
+                <label>选股股票池</label>
+                <select id="qScreenUniverse" class="qlab-select">
+                  <option value="hs300_core">沪深300核心30股 (30股)</option>
+                  <option value="demo_small">轻量演示10股池 (10股)</option>
+                </select>
+              </div>
+              <div class="qlab-field" style="width:110px;">
+                <label>输出 Top N</label>
+                <input id="qScreenTopN" type="number" min="1" max="50" value="10" class="qlab-input">
+              </div>
+              <label style="display:inline-flex;align-items:center;gap:6px;height:36px;font-size:12.5px;cursor:pointer;">
+                <input type="checkbox" id="qScreenOnlyTradable" checked> 仅保留可交易标的
+              </label>
+              <button id="btnRunQuantScreen" type="button" class="btn-analyze" style="padding:0 18px;height:36px;" onclick="runQuantScreen()">
+                🔍 生成最新截面选股排名
+              </button>
+            </div>
+            <div style="font-size:12px;color:var(--text-muted);margin-bottom:12px;">
+              提示：选股默认使用「因子库与回测」中当前选中的单因子或多因子合成组合；点击候选行右侧【🤖 送入投委会研判】将自动跳转回首页并触发多 Agent 深度分析。
+            </div>
+            <div style="overflow-x:auto;">
+              <table class="portfolio-table">
+                <thead>
+                  <tr>
+                    <th>排名</th>
+                    <th>标的代码</th>
+                    <th>所属行业</th>
+                    <th>标准化因子分</th>
+                    <th>截面分位</th>
+                    <th>最新收盘价</th>
+                    <th>近 5 期涨跌</th>
+                    <th>联动操作</th>
+                  </tr>
+                </thead>
+                <tbody id="qScreenTableBody">
+                  <tr><td colspan="8" style="text-align:center;color:var(--text-sub);padding:28px;">点击上方【🔍 生成最新截面选股排名】查看候选标的</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
+        </div>
+
+        <!-- 子视图 3：多因子相关性矩阵 -->
+        <div id="qtab-correlation" class="qlab-subview">
+          <section class="qlab-card">
+            <div class="card-title">
+              <span>🔗 多因子横截面平均相关性矩阵（Spearman）</span>
+              <span class="badge">共线性排查</span>
+            </div>
+            <div style="display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap;margin-bottom:12px;">
+              <div class="qlab-field" style="min-width:200px;">
+                <label>股票池</label>
+                <select id="qCorrUniverse" class="qlab-select">
+                  <option value="hs300_core">沪深300核心30股 (30股)</option>
+                  <option value="demo_small">轻量演示10股池 (10股)</option>
+                </select>
+              </div>
+              <button id="btnRunFactorCorr" type="button" class="btn-analyze" style="padding:0 18px;height:36px;" onclick="runFactorCorrelation()">
+                📊 计算横截面相关性矩阵
+              </button>
+            </div>
+            <div id="qCorrFactorChecks" class="qlab-checks-row" style="margin-bottom:14px;"></div>
+            <div id="qCorrMatrixWrap" style="overflow-x:auto;">
+              <div style="text-align:center;color:var(--text-sub);padding:28px;">勾选 2 个及以上因子后点击计算，查看因子共线性热力图</div>
+            </div>
+          </section>
+        </div>
+
+        <!-- 子视图 4：历史回测记录复盘 -->
+        <div id="qtab-history" class="qlab-subview">
+          <section class="qlab-card">
+            <div class="card-title">
+              <span>🕘 历史因子回测记录（SQLite 持久化复盘）</span>
+              <button type="button" class="preset-btn" onclick="loadBacktestHistory()">🔄 刷新记录</button>
+            </div>
+            <div style="overflow-x:auto;">
+              <table class="portfolio-table">
+                <thead>
+                  <tr>
+                    <th>Run ID</th>
+                    <th>因子 / 组合</th>
+                    <th>股票池 / 频率</th>
+                    <th>回测区间</th>
+                    <th>IC 均值</th>
+                    <th>IC_IR</th>
+                    <th>多空净夏普</th>
+                    <th>时间 / 操作</th>
+                  </tr>
+                </thead>
+                <tbody id="qHistoryTableBody">
+                  <tr><td colspan="8" style="text-align:center;color:var(--text-sub);padding:28px;">加载中...</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <script src="quant.js"></script>
+</body>
+</html>
